@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pancow Arena | Biology Battle</title>
+
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+
+    <style>
+        :root { 
+            --primary: #22c55e; 
+            --primary-glow: rgba(34, 197, 94, 0.3);
+            --bg: #0f172a; 
+            --card-bg: #ffffff;
+        }
+
+        * { box-sizing: border-box; transition: all 0.2s ease-in-out; }
+
+        body { 
+            background: var(--bg); 
+            background-image: radial-gradient(circle at 50% 0%, #1e293b 0%, #0f172a 100%);
+            color: white; 
+            font-family: 'Inter', 'Segoe UI', sans-serif; 
+            display: flex; 
+            justify-content: center; 
+            padding: 20px; 
+            min-height: 100vh;
+        }
+
+        .container { max-width: 450px; width: 100%; }
+
+        .header-title {
+            text-align: center;
+            font-weight: 900;
+            letter-spacing: -1px;
+            margin-bottom: 25px;
+            color: var(--primary);
+            text-transform: uppercase;
+        }
+
+        .card { 
+            background: var(--card-bg); 
+            color: #1e293b; 
+            padding: 28px; 
+            border-radius: 24px; 
+            margin-bottom: 20px; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+        }
+
+        /* Leaderboard Styling */
+        .rank-row { 
+            display: flex; 
+            justify-content: space-between; 
+            padding: 12px 16px; 
+            margin-bottom: 8px;
+            background: #f1f5f9;
+            border-radius: 12px;
+            font-size: 0.95rem;
+            font-weight: 500;
+        }
+        .rank-row b { color: var(--primary); font-weight: 700; }
+
+        /* Form Elements */
+        .input-label {
+            font-size: 0.75rem;
+            font-weight: 800;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 8px;
+            display: block;
+        }
+
+        input { 
+            width: 100%; 
+            padding: 16px; 
+            border-radius: 14px; 
+            border: 2px solid #e2e8f0; 
+            margin-bottom: 12px; 
+            font-size: 1rem;
+            outline: none;
+            color: #1e293b;
+        }
+        input:focus { border-color: var(--primary); }
+
+        .start-btn {
+            width: 100%;
+            padding: 16px;
+            border-radius: 14px;
+            font-weight: 800;
+            border: none;
+            cursor: pointer;
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 8px 20px var(--primary-glow);
+            text-transform: uppercase;
+        }
+        .start-btn:hover { transform: translateY(-3px); box-shadow: 0 12px 25px var(--primary-glow); }
+
+        /* Answer Buttons */
+        .ans-btn { 
+            width: 100%;
+            padding: 16px;
+            border-radius: 14px;
+            font-weight: 700;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #334155;
+            text-align: left;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+        .ans-btn:hover:not(:disabled) { border-color: var(--primary); transform: translateX(5px); background: #fff; }
+
+        .correct-style { background: #dcfce7 !important; color: #16a34a !important; border: 2px solid #22c55e !important; }
+        .wrong-style { background: #fee2e2 !important; color: #dc2626 !important; border: 2px solid #ef4444 !important; }
+
+        .timer-container { background: #e2e8f0; height: 8px; border-radius: 10px; overflow: hidden; margin-bottom: 20px; }
+        #timerBar { height: 100%; background: var(--primary); width: 100%; transition: width 1s linear; }
+
+        #analysisBox { display: none; margin-top: 20px; padding: 18px; border-radius: 16px; background: #f1f5f9; border: 1px solid #e2e8f0; }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <h1 class="header-title">PANCOW ARENA</h1>
+
+    <div class="card">
+        <h3 style="margin:0 0 15px 0; font-size:1.1rem;">🏆 DAILY TOP FIGHTERS</h3>
+        <div id="rankList">Syncing scores...</div>
+    </div>
+
+    <div id="startBox" class="card" style="border-top: 5px solid var(--primary);">
+        <h3 style="margin-bottom:5px;">Lobby Entrance</h3>
+        <p style="color: #64748b; font-size: 0.9rem; margin-bottom: 20px;">Ready for today's Biology Battle?</p>
+        
+        <span class="input-label">👤 Identification Required</span>
+        <input type="text" id="userNameInput" placeholder="Enter Hero Name..." maxlength="15">
+        
+        <button class="start-btn" onclick="startQuiz()">ENTER BATTLE</button>
+    </div>
+
+    <div id="quizBox" class="card" style="display:none;">
+        <div class="timer-container"><div id="timerBar"></div></div>
+        <div style="display:flex; justify-content: space-between; margin-bottom: 15px; font-weight: 800; font-size: 0.75rem; color: #64748b;">
+            <span id="progress"></span>
+            <span id="timerText">10s</span>
+        </div>
+        <h3 id="questionText" style="margin-bottom:20px; color:#0f172a;"></h3>
+        <div id="optionsContainer"></div>
+        
+        <div id="analysisBox">
+            <strong id="resultFeedback" style="display:block; margin-bottom:8px; font-size: 0.9rem;"></strong>
+            <p id="explanationText" style="font-size:0.85rem; color:#475569; margin-bottom:15px; line-height: 1.4;"></p>
+            <button onclick="nextQuestion()" style="width:100%; padding:12px; border-radius:10px; border:none; background:#1e293b; color:white; font-weight:700; cursor:pointer;">NEXT STEP →</button>
+        </div>
+    </div>
+
+    <div id="resultBox" class="card" style="display:none; text-align:center;">
+        <h2 style="margin-bottom:10px;">Battle Summary</h2>
+        <div id="finalScoreDisplay" style="font-size:4rem; font-weight:900; color:var(--primary);">0</div>
+        <p style="color:#64748b; margin-bottom:25px;">Points Earned Today</p>
+        <button class="start-btn" onclick="location.reload()" style="background:#f1f5f9; color:#1e293b; box-shadow:none;">RETURN TO LOBBY</button>
+    </div>
+</div>
+
+<script>
+// --- [FIREBASE CONFIG] ---
+const firebaseConfig = {
+    apiKey: "AIzaSyDKvaLXC7nSM62hC_0PXx-_iXjJX_Kw7WQ",
+    authDomain: "pancow.firebaseapp.com",
+    projectId: "pancow"
+};
+
+if (!firebase.apps.length) { firebase.initializeApp(firebaseConfig); }
+const db = firebase.firestore();
+
+const todayID = new Date().toISOString().split("T")[0];
+
+// Question Bank
+const quizData = [
+    { q: "C4 plants first accept CO2 using which molecule?", options: ["RuBP","PEP","PGA"], correct: "PEP", note: "PEP (Phosphoenolpyruvate) is the first acceptor in mesophyll cells, catalyzed by PEP carboxylase." },
+    { q: "Nematodes are unique because they have?", options: ["Circular muscles","Only longitudinal muscles","Both types"], correct: "Only longitudinal muscles", note: "The lack of circular muscles results in their characteristic whip-like movement." },
+    { q: "Which organelle is responsible for lipid synthesis?", options: ["Rough ER","Smooth ER","Golgi"], correct: "Smooth ER", note: "Smooth Endoplasmic Reticulum handles lipid synthesis and detoxification." }
+];
+
+let currentIndex = 0, currentScore = 0, timeLeft = 10, timerInterval;
+let playerName = localStorage.getItem("pancow_name") || "";
+
+if(playerName) document.getElementById("userNameInput").value = playerName;
+
+// --- [LEADERBOARD - FIXED NaN] ---
+function loadLeaderboard() {
+    db.collection("bio_daily_arena")
+      .where("day", "==", todayID)
+      .orderBy("score", "desc")
+      .limit(5)
+      .get()
+      .then(snap => {
+          let html = "";
+          let rank = 1; 
+          snap.forEach((doc) => {
+              let d = doc.data();
+              html += `<div class="rank-row"><span><b>${rank}.</b> ${d.name}</span><b>${d.score} pts</b></div>`;
+              rank++; 
+          });
+          document.getElementById("rankList").innerHTML = html || "<i>Arena is empty. Be the first!</i>";
+      });
+}
+
+function startQuiz() {
+    playerName = document.getElementById("userNameInput").value.trim();
+    if(!playerName) return alert("Identify yourself, Hero!");
+    localStorage.setItem("pancow_name", playerName);
+
+    const docId = playerName.toLowerCase() + "_" + todayID;
+    db.collection("bio_daily_arena").doc(docId).get().then(doc => {
+        if(doc.exists) { alert("You've already battled today! Return tomorrow."); }
+        else {
+            document.getElementById("startBox").style.display = "none";
+            document.getElementById("quizBox").style.display = "block";
+            showQuestion();
+        }
+    });
+}
+
+function showQuestion() {
+    clearInterval(timerInterval);
+    timeLeft = 10;
+    updateTimerUI();
+
+    let data = quizData[currentIndex];
+    document.getElementById("progress").innerText = `STAGE ${currentIndex + 1} / ${quizData.length}`;
+    document.getElementById("questionText").innerText = data.q;
+    document.getElementById("analysisBox").style.display = "none";
+    
+    let html = "";
+    data.options.forEach(opt => {
+        html += `<button class="ans-btn" onclick="handleAnswer(this, '${opt}')">${opt}</button>`;
+    });
+    document.getElementById("optionsContainer").innerHTML = html;
+
+    timerInterval = setInterval(() => {
+        timeLeft--;
+        updateTimerUI();
+        if(timeLeft <= 0) handleAnswer(null, null);
+    }, 1000);
+}
+
+function updateTimerUI() {
+    document.getElementById("timerText").innerText = timeLeft + "s";
+    document.getElementById("timerBar").style.width = (timeLeft * 10) + "%";
+}
+
+function handleAnswer(btn, choice) {
+    clearInterval(timerInterval);
+    let data = quizData[currentIndex];
+    let allBtns = document.querySelectorAll(".ans-btn");
+    allBtns.forEach(b => b.disabled = true);
+    document.getElementById("analysisBox").style.display = "block";
+    
+    if(choice === data.correct) {
+        currentScore += 10;
+        if(btn) btn.classList.add("correct-style");
+        document.getElementById("resultFeedback").innerText = "✅ EXCELLENT WORK";
+        document.getElementById("resultFeedback").style.color = "#16a34a";
+    } else {
+        if(btn) btn.classList.add("wrong-style");
+        document.getElementById("resultFeedback").innerText = choice === null ? "⏰ TIME EXPIRED" : "❌ INCORRECT";
+        document.getElementById("resultFeedback").style.color = "#dc2626";
+    }
+    document.getElementById("explanationText").innerText = data.note;
+}
+
+function nextQuestion() {
+    currentIndex++;
+    if(currentIndex < quizData.length) showQuestion();
+    else showResults();
+}
+
+function showResults() {
+    document.getElementById("quizBox").style.display = "none";
+    document.getElementById("resultBox").style.display = "block";
+    document.getElementById("finalScoreDisplay").innerText = currentScore;
+
+    const docId = playerName.toLowerCase() + "_" + todayID;
+    db.collection("bio_daily_arena").doc(docId).set({
+        name: playerName, score: currentScore, day: todayID,
+        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(() => loadLeaderboard());
+}
+
+loadLeaderboard();
+</script>
+</body>
+</html>
